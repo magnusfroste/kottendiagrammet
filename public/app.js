@@ -198,9 +198,11 @@
    * ------------------------------------------------------------------ */
   function ikon(slag, cx, cy, r) {
     if (slag === "not") {
-      return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#c98a4b" stroke="#7c5327" stroke-width="' + (r * 0.16) + '"/>' +
-        '<path d="M' + (cx - r * 0.34) + ',' + (cy - r * 1.02) + ' q' + (r * 0.34) + ',-' + (r * 0.42) + ' ' + (r * 0.68) + ',0" fill="#6b4a24"/>' +
-        '<path d="M' + cx + ',' + (cy - r * 1.42) + ' l' + (r * 0.2) + ',' + (r * 0.34) + '" stroke="#6b4a24" stroke-width="' + (r * 0.22) + '" stroke-linecap="round"/>';
+      /* hasselnöt: spetsig topp, ljus fläck nertill */
+      return '<path d="M' + cx + ',' + (cy - r * 1.0) + ' C' + (cx + r * 0.62) + ',' + (cy - r * 0.98) + ' ' + (cx + r * 0.98) + ',' + (cy - r * 0.5) + ' ' + (cx + r * 0.9) + ',' + (cy + r * 0.35) + ' C' + (cx + r * 0.85) + ',' + (cy + r * 0.95) + ' ' + (cx - r * 0.85) + ',' + (cy + r * 0.95) + ' ' + (cx - r * 0.9) + ',' + (cy + r * 0.35) + ' C' + (cx - r * 0.98) + ',' + (cy - r * 0.5) + ' ' + (cx - r * 0.62) + ',' + (cy - r * 0.98) + ' ' + cx + ',' + (cy - r * 1.0) + ' z" fill="#b5773f" stroke="#7c5327" stroke-width="' + (r * 0.14) + '"/>' +
+        '<path d="M' + (cx - r * 0.12) + ',' + (cy - r * 0.92) + ' l' + (r * 0.12) + ',' + (-r * 0.3) + ' l' + (r * 0.12) + ',' + (r * 0.3) + ' z" fill="#6b4a24"/>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + r * 0.52) + '" rx="' + (r * 0.62) + '" ry="' + (r * 0.3) + '" fill="#e6caa0"/>' +
+        '<path d="M' + (cx - r * 0.3) + ',' + (cy - r * 0.5) + ' q' + (-r * 0.2) + ',' + (r * 0.4) + ' 0,' + (r * 0.75) + '" fill="none" stroke="#d9a56c" stroke-width="' + (r * 0.14) + '" stroke-linecap="round"/>';
     }
     if (slag === "svamp") {
       return '<rect x="' + (cx - r * 0.28) + '" y="' + (cy - r * 0.1) + '" width="' + (r * 0.56) + '" height="' + (r * 1.0) + '" rx="' + (r * 0.2) + '" fill="#e8dcc4" stroke="#b9a888" stroke-width="' + (r * 0.12) + '"/>' +
@@ -209,15 +211,24 @@
         '<circle cx="' + (cx + r * 0.3) + '" cy="' + (cy - r * 0.32) + '" r="' + (r * 0.13) + '" fill="#f7e7dc"/>';
     }
     if (slag === "lov") {
-      return '<path d="M' + cx + ',' + (cy - r * 1.1) + ' q' + (r * 0.95) + ',' + (r * 0.5) + ' ' + (r * 0.2) + ',' + (r * 1.55) + ' q-' + (r * 0.95) + ',0 -' + (r * 1.15) + ',-' + (r * 0.95) + ' q' + (r * 0.2) + ',-' + (r * 0.5) + ' ' + (r * 0.95) + ',-' + (r * 0.6) + ' z" fill="#2f7d5a" stroke="#215c41" stroke-width="' + (r * 0.12) + '"/>' +
-        '<path d="M' + (cx + r * 0.85) + ',' + (cy - r * 0.9) + ' L' + (cx - r * 0.7) + ',' + (cy + r * 0.75) + '" stroke="#f2f7f3" stroke-width="' + (r * 0.16) + '" stroke-linecap="round" opacity=".8"/>';
+      /* ett löv med skaft och mittnerv */
+      return '<path d="M' + (cx - r * 0.55) + ',' + (cy + r * 0.85) + ' L' + (cx - r * 0.95) + ',' + (cy + r * 1.2) + '" stroke="#215c41" stroke-width="' + (r * 0.16) + '" stroke-linecap="round"/>' +
+        '<path d="M' + (cx - r * 0.55) + ',' + (cy + r * 0.85) + ' C' + (cx - r * 1.05) + ',' + (cy - r * 0.05) + ' ' + (cx - r * 0.05) + ',' + (cy - r * 0.95) + ' ' + (cx + r * 0.95) + ',' + (cy - r * 1.0) + ' C' + (cx + r * 0.9) + ',' + (cy - r * 0.0) + ' ' + (cx + r * 0.25) + ',' + (cy + r * 1.0) + ' ' + (cx - r * 0.55) + ',' + (cy + r * 0.85) + ' z" fill="#2f7d5a" stroke="#215c41" stroke-width="' + (r * 0.12) + '"/>' +
+        '<path d="M' + (cx - r * 0.45) + ',' + (cy + r * 0.72) + ' Q' + (cx + r * 0.2) + ',' + (cy - r * 0.1) + ' ' + (cx + r * 0.78) + ',' + (cy - r * 0.85) + '" fill="none" stroke="#9fd0b4" stroke-width="' + (r * 0.12) + '" stroke-linecap="round"/>';
     }
     /* kotte: avlång med fjäll */
     var h = "";
-    for (var i = 0; i < 3; i++) {
-      h += '<path d="M' + (cx - r * 0.6) + ',' + (cy - r * 0.55 + i * r * 0.55) + ' q' + (r * 0.6) + ',' + (r * 0.32) + ' ' + (r * 1.2) + ',0" fill="none" stroke="#5d3f22" stroke-width="' + (r * 0.18) + '" stroke-linecap="round"/>';
+    var rad, kol;
+    for (rad = 0; rad < 4; rad++) {
+      var yy = cy - r * 0.62 + rad * r * 0.42;
+      var bred = rad === 0 || rad === 3 ? 0.42 : 0.6;
+      for (kol = -1; kol <= 1; kol += 2) {
+        var xx = cx + kol * r * bred * 0.5 + (rad % 2 ? 0 : 0);
+        h += '<path d="M' + (xx - r * 0.3) + ',' + yy + ' q' + (r * 0.3) + ',' + (r * 0.34) + ' ' + (r * 0.6) + ',0" fill="none" stroke="#5d3f22" stroke-width="' + (r * 0.13) + '" stroke-linecap="round"/>';
+      }
     }
-    return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (r * 0.7) + '" ry="' + (r * 0.95) + '" fill="#8a5f36" stroke="#5d3f22" stroke-width="' + (r * 0.12) + '"/>' + h;
+    return '<path d="M' + cx + ',' + (cy + r * 1.1) + ' C' + (cx - r * 0.95) + ',' + (cy + r * 0.6) + ' ' + (cx - r * 0.8) + ',' + (cy - r * 0.9) + ' ' + cx + ',' + (cy - r * 0.95) + ' C' + (cx + r * 0.8) + ',' + (cy - r * 0.9) + ' ' + (cx + r * 0.95) + ',' + (cy + r * 0.6) + ' ' + cx + ',' + (cy + r * 1.1) + ' z" fill="#8a5f36" stroke="#5d3f22" stroke-width="' + (r * 0.12) + '"/>' + h +
+      '<path d="M' + cx + ',' + (cy - r * 0.95) + ' v' + (-r * 0.3) + '" stroke="#5d3f22" stroke-width="' + (r * 0.16) + '" stroke-linecap="round"/>';
   }
 
   /* ------------------------------------------------------------------ *
