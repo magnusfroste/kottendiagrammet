@@ -15,7 +15,6 @@ window.__ROST = {
  "nötter sammanlagt.": "bec6498f30",
  "nötter än kottar": "5b569cc70e",
  "kottar än nötter": "856fc660ce",
- "var(--bläck)": "b55e81afd6",
  "Rätt!": "45b63d28cc",
  "Titta på siffrorna igen.": "1770f6a3e5",
  "Den som lyser är rätt.": "f861ed21f6",
