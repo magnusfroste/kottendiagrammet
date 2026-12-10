@@ -465,9 +465,13 @@
       setTimeout(function () { ljud(1040, 0.18, "sine"); }, 260);
       sag("Rätt! " + p.text);
       kottenByt("firar");
+      /* vidare först när rösten har läst klart, och bara om barnet är kvar på samma uppgift */
       setTimeout(function () {
-        kottenByt("glad");
-        if (S.item >= RUNDA) rundaKlar(); else nyUppgift();
+        window.__rostNar(function () {
+          if (S.p !== p || S.skärm !== "spel") return;
+          kottenByt("glad");
+          if (S.item >= RUNDA) rundaKlar(); else nyUppgift();
+        });
       }, 2400);
     } else {
       S.felförsök++;
@@ -483,9 +487,12 @@
         sag("Den som lyser är rätt. " + p.text);
         kottenByt("tanker");
         setTimeout(function () {
-          S.item++;
-          kottenByt("glad");
-          if (S.item >= RUNDA) rundaKlar(); else nyUppgift();
+          window.__rostNar(function () {
+            if (S.p !== p || S.skärm !== "spel") return;
+            S.item++;
+            kottenByt("glad");
+            if (S.item >= RUNDA) rundaKlar(); else nyUppgift();
+          });
         }, 2800);
       } else {
         setTimeout(function () { ritaScen(); startIdle(); }, 500);

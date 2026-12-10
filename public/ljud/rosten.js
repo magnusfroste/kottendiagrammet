@@ -1,138 +1,162 @@
-/* Röst från Shipholm: färdiga MP3-filer i /ljud, med webbläsarens röst som reserv.
+/* Röst från Shipholm: färdiga MP3-filer i /ljud. Ingen talsyntes.
  *
  * ljud/lines.js fyller window.__ROST = { "exakt mening": "filnamn" }.
- * Appens tal-funktion frågar __rost(text) med den exakta meningen. En mening
- * utan egen fil delas i bitar som har filer ("Rätt!" + frågan) och spelas som
- * en rad, bit för bit – men bara om bitarna täcker hela meningen, annars tyst.
+ * speak()-funktionen i appen frågar __rost(text) och hoppar över allt annat
+ * när en fil finns.
  *
- * Kö: ingen rad klipps någonsin av. Kommer en ny rad medan en annan hörs
- * väntar den tills den som hörs är slut. Högst 2 rader väntar (den äldsta
- * som väntar släpps), och samma rad ställs aldrig två gånger i rad.
- * __rostStopp() (barnet lämnar skärmen, eller trycker på ljud av) stoppar
- * och tömmer kön.
+ * Kö: ingen rad klipps någonsin av. Kommer en ny rad medan en rad hörs får den
+ * vänta på sin tur; högst 2 rader väntar (den äldsta väntande släpps) och samma
+ * text ställs aldrig i kö två gånger i rad. __rostStopp() (barnet lämnar en skärm,
+ * en stopp- eller ljud av-knapp) stoppar och tömmer kön.
  *
- *   window.__rost(text)       -> true om en fil spelas eller väntar på tur
+ * Saknar en text egen fil (t.ex. "Rätt! " + frågan) sätts den ihop av bitar som har
+ * filer: mening för mening, och inne i en mening av de längsta bitarna (t.ex.
+ * "Blir den" + "röd"). Bitarna spelas efter varandra som en rad. En mening som inte
+ * går att sätta ihop hoppas över.
+ *
+ *   window.__rost(text)       -> true om raden spelas eller väntar i kön
+ *   window.__rost(text, true) -> samma (det andra argumentet klipper inte längre något)
+ *   window.__rostEfter(text)  -> samma som __rost
+ *   window.__rostOmTyst(text) -> säger raden bara om inget annat hörs just nu
  *   window.__rostStopp()      -> stoppar pågående fil och tömmer kön
- *   window.__rostFinns(text)  -> true om texten har en fil
+ *   window.__rostFinns(text)  -> true om hela texten har en fil eller kan sättas ihop av filer
+ *   window.__rostTyst()       -> true om ingen rad hörs och ingen väntar
+ *   window.__rostNar(fn, max) -> kör fn när rösten har läst klart (högst efter max ms, 30 000 om inget ges)
+ *
+ * Gå aldrig vidare på en klocka medan en rad hörs: __rostNar(gaVidare) eller en Nästa-knapp.
  */
 (function () {
   var ROST = (window.__ROST = window.__ROST || {});
-  var inne = null, inneText = null;
-  var ko = []; /* rader som väntar på att den som hörs ska bli klar */
-  var vakt = null, delCache = {};
+  var inne = null, inneText = null, kedja = [], ko = [], t0 = 0;
+  var MAX_KO = 2;
+
+  /* Nycklarna utan skiljetecken i början och slutet, så att bitar som ". Då är det säkert."
+     och "Blir den" går att hitta inne i en längre mening. */
+  var bitar = null, exakta = null;
+  function rensa(s) { return String(s).replace(/^[\s.,!?…:;–-]+|[\s.,!?…:;–-]+$/g, '').replace(/\s+/g, ' ').toLowerCase(); }
+  function rensaStart(s) { return String(s).replace(/^[\s.,!?…:;–-]+/, '').replace(/\s+/g, ' ').trim(); }
+  /* [fil, true om skiljetecken och stor bokstav stämmer] */
+  function bit(s) {
+    if (!bitar) {
+      bitar = {}; exakta = {};
+      for (var k in ROST) {
+        var r = rensa(k), e = rensaStart(k);
+        if (r && !bitar[r]) bitar[r] = ROST[k];
+        if (e && !exakta[e]) exakta[e] = ROST[k];
+      }
+    }
+    var e2 = exakta[rensaStart(s)];
+    if (e2) return [e2, true];
+    var r2 = bitar[rensa(s)];
+    return r2 ? [r2, false] : null;
+  }
+  /* orden ur så få bitar med filer som möjligt (helst bitar med samma skiljetecken);
+     null om det inte går */
+  function dela(ord) {
+    var n = ord.length, bast = [], kost = [];
+    bast[n] = []; kost[n] = 0;
+    for (var i = n - 1; i >= 0; i--) {
+      bast[i] = null;
+      for (var j = n; j > i; j--) {
+        if (!bast[j]) continue;
+        var b = bit(ord.slice(i, j).join(' '));
+        if (!b) continue;
+        var k = kost[j] + 1 + (b[1] ? 0 : 0.1);
+        if (!bast[i] || k < kost[i]) { bast[i] = [b[0]].concat(bast[j]); kost[i] = k; }
+      }
+    }
+    return bast[0];
+  }
+  /* filnamnen för en text: en egen fil, annars bitar som har filer (en bit får gå över
+     en meningsgräns). Går det inte för hela texten tas meningarna var för sig, och en
+     mening utan filer hoppas över; hel = false då. */
+  function filer(text) {
+    var t = String(text || '').trim();
+    if (!t) return null;
+    if (ROST[t]) return { ids: [ROST[t]], hel: true };
+    var meningar = (t.match(/[^.!?…]+[.!?…]*/g) || []).map(function (m) {
+      return m.split(/\s+/).filter(function (o) { return rensa(o); });
+    }).filter(function (m) { return m.length; });
+    var alla = dela([].concat.apply([], meningar));
+    if (alla) return { ids: alla, hel: true };
+    var ut = [];
+    meningar.forEach(function (m) { var ids = dela(m); if (ids) ut = ut.concat(ids); });
+    return ut.length ? { ids: ut, hel: false } : null;
+  }
+
+  /* ledig: inget hörs (en fil som inte kom igång på en sekund räknas inte) */
+  function ledig() { return !inne || inne.ended || (inne.paused && Date.now() - t0 > 1000); }
 
   function stopp() {
-    ko = [];
-    clearTimeout(vakt);
+    ko = []; kedja = [];
     if (inne) {
       try { inne.pause(); } catch (e) {}
       try { inne.currentTime = 0; } catch (e) {}
     }
-    inne = null;
-    inneText = null;
+    inne = null; inneText = null;
   }
   window.__rostStopp = stopp;
+  window.__rostFinns = function (text) { var f = filer(text); return !!(f && f.hel); };
 
-  /* Filerna som säger texten: en egen fil, annars bitar som tillsammans täcker
-     hela meningen (färst möjliga bitar). Går inte hela texten att täcka sägs de
-     meningar i den som går ("Rätt!" utan talet). null = ingen fil – tyst. */
-  var BOKSTAV = /[0-9A-Za-zÀ-ÖØ-öø-ÿ]/;
-  function tack(t) {
-    var nycklar = Object.keys(ROST), n = t.length, bast = new Array(n + 1);
-    bast[n] = [];
-    for (var i = n - 1; i >= 0; i--) {
-      /* mellanrum och skiljetecken mellan bitarna sägs inte */
-      if (/[\s.,!?:;]/.test(t.charAt(i)) && bast[i + 1]) bast[i] = bast[i + 1];
-      for (var k = 0; k < nycklar.length; k++) {
-        var nk = nycklar[k], slut = i + nk.length;
-        if (!nk || slut > n || t.substr(i, nk.length) !== nk) continue;
-        /* en bit slutar aldrig mitt i ett ord */
-        if (BOKSTAV.test(nk.charAt(nk.length - 1)) && BOKSTAV.test(t.charAt(slut))) continue;
-        var rest = bast[slut];
-        if (rest && (!bast[i] || rest.length + 1 < bast[i].length)) bast[i] = [ROST[nk]].concat(rest);
-      }
-    }
-    return bast[0] && bast[0].length ? bast[0] : null;
-  }
-  function delar(text) {
-    var t = String(text).trim();
-    if (ROST[t]) return [ROST[t]];
-    if (t in delCache) return delCache[t];
-    var ids = tack(t);
-    if (!ids) {
-      ids = [];
-      (t.match(/[^.!?]+[.!?]*/g) || []).forEach(function (m) {
-        var d = tack(m.trim()) || tack('. ' + m.trim());
-        if (d) ids = ids.concat(d);
-      });
-      if (!ids.length) ids = null;
-    }
-    return (delCache[t] = ids);
-  }
-  window.__rostFinns = function (text) { return !!(text && delar(text)); };
-
-  function spelar() { return !!(inne && !inne.ended); }
-
-  /* En bit är slut (eller gick inte att spela): nästa bit i samma rad,
-     annars nästa rad i kön. */
-  function klar(a, ids, i) {
-    if (inne !== a) return;
-    clearTimeout(vakt);
-    if (i + 1 < ids.length) { spelaBit(ids, i + 1); return; }
-    inne = null;
-    inneText = null;
-    var nasta = ko.shift();
-    if (nasta) starta(nasta);
-  }
-
-  function spelaBit(ids, i) {
-    var a = new Audio('ljud/' + ids[i] + '.mp3');
+  function spela(id) {
+    var a = new Audio('ljud/' + id + '.mp3');
     a.preload = 'auto';
-    inne = a;
-    a.addEventListener('ended', function () { klar(a, ids, i); });
-    a.addEventListener('error', function () { klar(a, ids, i); });
-    /* En fil som aldrig hör av sig får inte hålla kön för alltid. */
-    clearTimeout(vakt);
-    vakt = setTimeout(function () { klar(a, ids, i); }, 20000);
-    a.addEventListener('loadedmetadata', function () {
-      if (inne === a && isFinite(a.duration)) {
-        clearTimeout(vakt);
-        vakt = setTimeout(function () { klar(a, ids, i); }, a.duration * 1000 + 3000);
-      }
-    });
+    function vidare() { if (inne === a) { inne = null; nasta(); } }
+    a.addEventListener('ended', vidare);
+    a.addEventListener('error', vidare);
+    inne = a; t0 = Date.now();
     var p = a.play();
-    /* tyst: ljud kräver ett tryck först – då går raden och kön vidare utan ljud */
-    if (p && p.catch) p.catch(function () { klar(a, ids, i); });
+    if (p && p.catch) p.catch(function () { /* ljud kräver ett tryck först */ setTimeout(vidare, 0); });
   }
 
-  function starta(text) {
-    var ids = delar(text);
-    if (!ids) return false;
+  function nasta() {
+    if (kedja.length) { try { spela(kedja.shift()); return; } catch (e) {} }
+    inneText = null;
+    var rad = ko.shift();
+    if (rad) starta(rad.text, rad.ids);
+  }
+
+  function starta(text, ids) {
     try {
       inneText = text;
-      spelaBit(ids, 0);
+      kedja = ids.slice(1);
+      spela(ids[0]);
       return true;
     } catch (e) {
-      inne = null;
-      inneText = null;
+      inne = null; inneText = null; kedja = [];
       return false;
     }
   }
 
   window.__rost = function (text) {
-    if (!text) return false;
-    text = String(text);
-    if (!delar(text)) { return false; }
-    if (spelar()) {
-      /* en rad hörs: den nya väntar på tur, högst 2 väntar, aldrig samma två gånger i rad */
-      var sista = ko.length ? ko[ko.length - 1] : inneText;
-      if (sista !== text) {
-        ko.push(text);
-        if (ko.length > 2) ko.shift();
-      }
-      return true;
+    var f = filer(text);
+    if (!f) return false;
+    var ids = f.ids;
+    if (!f.hel) try { console.warn('saknar mp3 för en del:', text); } catch (e) {}
+    text = String(text).trim();
+    if (ledig()) { ko = []; kedja = []; return starta(text, ids); }
+    var sista = ko.length ? ko[ko.length - 1].text : inneText;
+    if (sista !== text) {
+      ko.push({ text: text, ids: ids });
+      if (ko.length > MAX_KO) ko.shift();
     }
-    return starta(text);
+    return true;
+  };
+  window.__rostEfter = window.__rost;
+
+  /* En rad som bara gäller just nu (en varning) sägs inte alls om en annan rad hörs. */
+  window.__rostOmTyst = function (text) {
+    if (!filer(text)) return false;
+    if (!ledig() || ko.length) return true;
+    return window.__rost(text);
+  };
+
+  /* När rösten har läst klart: ingen rad spelas, ingen väntar. */
+  function tyst() { return ledig() && !ko.length && !kedja.length; }
+  window.__rostTyst = tyst;
+  window.__rostNar = function (fn, max) {
+    var slut = Date.now() + (max || 30000);
+    (function titta() { if (tyst() || Date.now() > slut) fn(); else setTimeout(titta, 150); })();
   };
 
   /* Ett tryck på sidan låser upp ljudet i iOS/Safari: spela en tyst fil en gång. */
